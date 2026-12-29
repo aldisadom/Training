@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #667085; --line: #e3e6ea; --accent: #2f6fde; --done: #30a46c; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14171c; --card: #1d2128; --text: #e7e9ee; --muted: #9aa3b2; --line: #2b313a; --accent: #7aa7ff; --done: #3dd68c; } }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 16px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  p { color: var(--muted); margin: 0 0 24px; }
+  a { color: var(--accent); }
+  h2 { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 28px 0 10px; }
+  .card { padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  .summary .text { white-space: pre-wrap; }
+  small, .hint { font-size: .85rem; color: var(--muted); }
+  .error { color: #e5484d; font-size: .85rem; }
+  input, textarea, select { box-sizing: border-box; padding: 7px 10px; font: inherit; color: var(--text);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  textarea { width: 100%; min-height: 60px; resize: vertical; }
+  button { padding: 6px 12px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 6px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.small { padding: 2px 9px; font-size: .85rem; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row > input, .row > select { flex: 1 1 180px; min-width: 0; }
+
+  .nav { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .nav b { flex: 1; font-size: 1.1rem; }
+  .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .dow { font-size: .75rem; color: var(--muted); text-align: center; text-transform: uppercase; }
+  .cell { min-height: 92px; padding: 4px 6px; background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    cursor: pointer; overflow: hidden; }
+  .cell:hover { border-color: var(--accent); }
+  .cell.out { opacity: .45; }
+  .cell.today .num { background: var(--accent); color: #fff; border-radius: 10px; padding: 0 6px; }
+  .cell.selected { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .cell.all { border-color: var(--done); }
+  .num { display: inline-block; font-size: .8rem; font-weight: 600; }
+  .count { float: right; font-size: .75rem; color: var(--muted); }
+  .cell.all .count { color: var(--done); }
+  .cell ul { list-style: none; margin: 2px 0 0; padding: 0; }
+  .cell li { display: flex; gap: 4px; align-items: flex-start; font-size: .78rem; line-height: 1.3; margin-bottom: 2px; }
+  .cell li input { margin: 1px 0 0; flex: none; }
+  .cell li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cell li.done span { color: var(--muted); text-decoration: line-through; }
+  @media (max-width: 640px) {
+    .cell { min-height: 54px; }
+    .cell ul, .cell .note { display: none; }
+    .count { float: none; display: block; }
+  }
+
+  .day h3 { margin: 0 0 8px; font-size: 1.05rem; }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 10px; }
+  .tags span { padding: 0 8px; font-size: .78rem; color: var(--accent); border: 1px solid var(--line); border-radius: 10px; }
+  .tags span b { font-weight: 600; margin-left: 4px; }
+  .items { display: grid; gap: 8px; margin-bottom: 12px; }
+  .item { padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  .item .head { display: flex; gap: 8px; align-items: center; }
+  .item .head label { flex: 1; display: flex; gap: 8px; align-items: center; cursor: pointer; min-width: 0; }
+  .item .head input[type=checkbox] { width: 18px; height: 18px; flex: none; }
+  .item.done .title { color: var(--muted); text-decoration: line-through; }
+  .item .detail { color: var(--muted); font-size: .85rem; margin-left: 4px; }
+  .item .load { font-size: .85rem; }
+  .cell .note { font-size: .7rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .load b { font-weight: 600; color: var(--muted); }
+  form label { display: flex; flex: 1 1 240px; gap: 6px; align-items: center; font-size: .85rem; color: var(--muted); }
+  form label b { width: 3em; font-weight: 600; }
+  form label input { width: 5.5em; flex: none; }
+  form label.num { flex: 0 1 auto; }
+  form label.num b { width: auto; }
+  form label select { flex: 1; min-width: 0; }
+  .item .group { font-size: .75rem; color: var(--muted); }
+  .item .text { white-space: pre-wrap; font-size: .9rem; margin-top: 6px; }
+  .player { margin: 8px 0 0; aspect-ratio: 16 / 9; background: #000; border-radius: 6px; overflow: hidden; }
+  .player iframe, .player video { width: 100%; height: 100%; border: 0; display: block; }
+  form { display: grid; gap: 8px; margin-top: 8px; }
+  .fields { display: grid; gap: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Training</h1>
+  <p>Exercises per day, picked from the <a href="/videos.html">video list</a>. Tick what's done; Claude reads the
+     calendar through <code>/training</code>, writes the summary and plans the next days. <a id="home" href="/">Home</a></p>
+
+  <div id="summary"></div>
+
+  <h2>Calendar</h2>
+  <div class="nav">
+    <button type="button" id="prev" title="Previous month">‹</button>
+    <b id="month"></b>
+    <button type="button" id="today">Today</button>
+    <button type="button" id="next" title="Next month">›</button>
+  </div>
+  <div class="grid" id="grid"><small>loading…</small></div>
+  <small id="stats"></small>
+
+  <h2>Day</h2>
+  <div class="card day" id="day"></div>
+</main>
+<script>
+  // The home page is the site "home" next to this one: training.<domain> -> home.<domain>
+  document.getElementById("home").href = "//" + location.host.replace(/^training\./, "home.") + "/";
+
+  // Calendar from /training (training.py), exercises from /videos (videos.py).
+  let data = { summary: { text: "", updated: "" }, days: {} };
+  let videos = new Map();
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const todayIso = iso(new Date());
+  let selected = todayIso;
+  let shown = new Date(); shown.setDate(1);   // first day of the month on screen
+  const playing = new Set();                   // exercise ids with an open player
+
+  const el = (tag, props = {}, ...children) => {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...children);
+    return e;
+  };
+  const dayOf = date => data.days[date] || { note: "", items: [] };
+  const BANDS = ["very light", "light", "medium", "heavy", "very heavy"];
+  const has = v => v != null && v !== "";
+  // "3 × 30 s"
+  const amount = item => has(item.sets) || has(item.seconds)
+    ? `${has(item.sets) ? item.sets : "?"} × ${has(item.seconds) ? item.seconds : "?"} s` : "";
+  // "Legs: 5 kg, medium band · Arms: light band"
+  const load = item => [["Legs", item.legs_kg, item.legs_band], ["Arms", item.arms_kg, item.arms_band]]
+    .map(([part, kg, band]) => [kg != null && kg !== "" ? `${kg} kg` : "", band ? `${band} band` : ""].filter(Boolean).join(", ")
+      .replace(/^(?=.)/, `${part}: `))
+    .filter(Boolean).join(" · ");
+  const longDate = date => new Date(date + "T12:00").toLocaleDateString(undefined,
+    { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+
+  // --- Players, as on videos.html
+  function youtube(url) {
+    let u;
+    try { u = new URL(url); } catch { return null; }
+    const host = u.hostname.replace(/^(www|m|music)\./, "");
+    let id = null;
+    if (host === "youtu.be") id = u.pathname.slice(1);
+    else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      id = u.searchParams.get("v") || (u.pathname.match(/^\/(?:shorts|live|embed)\/([^/]+)/) || [])[1];
+    }
+    if (!id || !/^[\w-]{6,}$/.test(id)) return null;
+    const t = u.searchParams.get("t") || u.searchParams.get("start") || "";
+    const m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+    const start = m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+    return { id, start };
+  }
+  function isFile(url) {
+    try {
+      const path = new URL(url).pathname.toLowerCase();
+      return /\.(mp4|webm|mov|m4v|ogv)$/.test(path) || /\/s\/[^/]+\/download$/.test(path);
+    } catch { return false; }
+  }
+  function player(url) {
+    const yt = youtube(url);
+    if (yt) {
+      return el("div", { className: "player" }, el("iframe", {
+        src: `https://www.youtube-nocookie.com/embed/${yt.id}` + (yt.start ? `?start=${yt.start}` : ""),
+        loading: "lazy", allowFullscreen: true, referrerPolicy: "strict-origin-when-cross-origin",
+        allow: "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" }));
+    }
+    if (isFile(url)) return el("div", { className: "player" }, el("video", { src: url, controls: true, preload: "metadata" }));
+    return el("p", {}, el("a", { href: url, target: "_blank", rel: "noopener" }, "Open the link ↗"));
+  }
+
+  // Changes go one after another, so the answer of the last one is the newest calendar
+  let queue = Promise.resolve();
+  function send(body) {
+    const next = queue.then(() => post(body));
+    queue = next.catch(() => {});
+    return next;
+  }
+  async function post(body) {
+    const r = await fetch("/training", { method: "POST", cache: "no-store",
+      headers: { "X-Requested-With": "fetch", "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const answer = await r.json().catch(() => ({ error: `server answered ${r.status}` }));
+    if (!r.ok) throw new Error(answer.error || `server answered ${r.status}`);
+    data = answer;
+    render();
+  }
+  const check = (item, done) => send({ action: "check", id: item.id, done }).catch(e => alert(e.message));
+
+  // --- Summary written by Claude
+  function renderSummary() {
+    const s = data.summary;
+    document.getElementById("summary").replaceChildren(s.text
+      ? el("div", { className: "card summary" }, el("h2", { style: "margin-top:0", textContent: "Summary" + (s.updated ? ` · ${s.updated}` : "") }),
+          el("div", { className: "text", textContent: s.text }))
+      : el("small", { textContent: "No summary yet. Ask Claude to summarise the training and plan the next days." }));
+  }
+
+  // --- Month grid, weeks start on Monday
+  function renderMonth() {
+    const year = shown.getFullYear(), month = shown.getMonth();
+    document.getElementById("month").textContent = shown.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    const start = new Date(year, month, 1);
+    start.setDate(1 - (start.getDay() + 6) % 7);
+    const cells = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => el("div", { className: "dow", textContent: d }));
+    let planned = 0, done = 0, days = 0;
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start); d.setDate(start.getDate() + i);
+      if (i >= 35 && d.getMonth() !== month) break;     // no empty sixth week
+      const date = iso(d), entry = dayOf(date), inMonth = d.getMonth() === month;
+      const n = entry.items.length, k = entry.items.filter(x => x.done).length;
+      if (inMonth) { planned += n; done += k; if (k) days++; }
+      const cls = ["cell", inMonth ? "" : "out", date === todayIso ? "today" : "", date === selected ? "selected" : "",
+        n && k === n ? "all" : ""].filter(Boolean).join(" ");
+      const cell = el("div", { className: cls, title: longDate(date) },
+        el("span", { className: "num", textContent: d.getDate() }),
+        n ? el("span", { className: "count", textContent: `${k}/${n}` }) : "",
+        el("ul", {}, ...entry.items.map(item => el("li", { className: item.done ? "done" : "" },
+          el("input", { type: "checkbox", checked: item.done, title: item.title,
+            onclick: e => e.stopPropagation(), onchange: e => check(item, e.target.checked) }),
+          el("span", { textContent: item.title + (amount(item) ? ` · ${amount(item)}` : ""),
+            title: [item.title, amount(item), load(item)].filter(Boolean).join(" · ") })))),
+        entry.note ? el("div", { className: "note", textContent: "✎ " + entry.note.split("\n")[0], title: entry.note }) : "");
+      cell.onclick = () => { selected = date; render(); };
+      cells.push(cell);
+    }
+    document.getElementById("grid").replaceChildren(...cells);
+    document.getElementById("stats").textContent = planned
+      ? `This month: ${done} of ${planned} exercises done, on ${days} day${days === 1 ? "" : "s"}.` : "";
+  }
+
+  // --- The selected day: exercises and adding one
+  function videoOptions(current = "") {
+    const groups = new Map();
+    for (const v of videos.values()) {
+      const g = v.group || "Other";
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(v);
+    }
+    return [el("option", { value: "", textContent: "Pick a video…", disabled: true, selected: !current }),
+      ...[...groups].sort(([a], [b]) => a.localeCompare(b)).map(([g, list]) => el("optgroup", { label: g },
+        ...list.map(v => el("option", { value: v.id, textContent: v.title || v.url, selected: v.id === current }))))];
+  }
+
+  // Sets and seconds per set, and the weight or band for legs and arms
+  // Only the legs/arms fields the video uses ("uses" on the video list); a video without it shows all four
+  function fieldInputs(item, videoId) {
+    const v = videos.get(videoId);
+    const show = name => !!v && (!v.uses || v.uses.includes(name));
+    return [
+      el("div", { className: "row" }, number("sets", "Sets", item), number("seconds", "Seconds", item)),
+      ...[["legs", "Legs"], ["arms", "Arms"]].filter(([n]) => show(`${n}_kg`) || show(`${n}_band`))
+        .map(([n, label]) => el("div", { className: "row" }, side(n, label, item, show(`${n}_kg`), show(`${n}_band`))))];
+  }
+  // Fields that follow the picked video; typed values stay when the video changes
+  function fieldsFor(form, item) {
+    const box = el("div", { className: "fields" }, ...fieldInputs(item, item.video));
+    form.video.onchange = () => box.replaceChildren(...fieldInputs(Object.fromEntries(new FormData(form)), form.video.value));
+    return box;
+  }
+  // Fields not shown are sent empty, so a value from another video doesn't stay
+  const values = form => {
+    const f = Object.fromEntries(new FormData(form));
+    for (const name of ["legs_kg", "legs_band", "arms_kg", "arms_band"]) if (!(name in f)) f[name] = "";
+    return f;
+  };
+  function number(name, label, item) {
+    return el("label", { className: "num" }, el("b", { textContent: label }),
+      el("input", { name, type: "number", min: "1", step: "1", inputMode: "numeric",
+        value: has(item[name]) ? item[name] : "" }));
+  }
+  // kg and band for legs or arms
+  function side(name, label, item, withKg = true, withBand = true) {
+    const kg = item[`${name}_kg`], band = item[`${name}_band`] || "";
+    return el("label", {}, el("b", { textContent: label }),
+      withKg ? el("input", { name: `${name}_kg`, type: "number", min: "0", max: "500", step: "0.5", inputMode: "decimal",
+        placeholder: "kg", value: has(kg) ? kg : "" }) : "",
+      withBand ? el("select", { name: `${name}_band` }, el("option", { value: "", textContent: "no band" }),
+        ...BANDS.map(b => el("option", { value: b, textContent: `${b} band`, selected: b === band }))) : "");
+  }
+
+  function itemCard(item) {
+    const box = el("div", { className: "item" + (item.done ? " done" : "") });
+    const video = videos.get(item.video);
+    const view = () => {
+      const buttons = el("span", { className: "row" },
+        video ? el("button", { type: "button", className: "small", textContent: playing.has(item.id) ? "■" : "▶",
+          title: "Play", onclick: () => { playing.has(item.id) ? playing.delete(item.id) : playing.add(item.id); view(); } }) : "",
+        el("button", { type: "button", className: "small", textContent: "Edit", onclick: editor }),
+        el("button", { type: "button", className: "small", textContent: "Delete", onclick: async () => {
+          if (!confirm(`Delete "${item.title}" from this day?`)) return;
+          try { await send({ action: "delete", id: item.id }); } catch (e) { alert(e.message); }
+        } }));
+      box.replaceChildren(
+        el("div", { className: "head" },
+          el("label", {}, el("input", { type: "checkbox", checked: item.done, onchange: e => check(item, e.target.checked) }),
+            el("span", {}, el("span", { className: "title", textContent: item.title }),
+              amount(item) ? el("span", { className: "detail", textContent: amount(item) }) : "",
+              load(item) ? el("div", { className: "load", textContent: load(item) }) : "",
+              video ? el("div", { className: "group", textContent: [video.group, (video.tags || []).join(", ")].filter(Boolean).join(" · ") }) : "")),
+          buttons),
+        video && playing.has(item.id) ? player(video.url) : "",
+        video && playing.has(item.id) && video.description ? el("div", { className: "text", textContent: video.description }) : "");
+    };
+    const editor = () => {
+      const error = el("span", { className: "error" });
+      const form = el("form", {}, el("select", { name: "video", required: true }, ...videoOptions(item.video)));
+      form.append(fieldsFor(form, item),
+        el("div", { className: "row" }, el("small", { textContent: "Day" }), el("input", { name: "date", type: "date", value: selected })),
+        el("div", { className: "row" }, el("button", { className: "main", textContent: "Save" }),
+          el("button", { type: "button", textContent: "Cancel", onclick: view })),
+        error);
+      form.onsubmit = async e => {
+        e.preventDefault();
+        try { await send({ action: "edit", id: item.id, ...values(form) }); } catch (err) { error.textContent = err.message; }
+      };
+      box.replaceChildren(form);
+    };
+    view();
+    return box;
+  }
+
+  function renderDay() {
+    const entry = dayOf(selected);
+    const error = el("span", { className: "error" });
+    const add = el("form", {}, el("select", { name: "video", required: true }, ...videoOptions()));
+    add.append(fieldsFor(add, {}),
+      el("div", { className: "row" }, el("button", { className: "main", textContent: "Add exercise" })),
+      error);
+    add.onsubmit = async e => {
+      e.preventDefault();
+      try { await send({ action: "add", date: selected, ...values(add) }); } catch (err) { error.textContent = err.message; }
+    };
+    // The day's note, saved when the field is left
+    const date = selected;
+    const note = el("textarea", { placeholder: "Note for the day: how it went, pain, energy…", value: entry.note || "",
+      onchange: e => send({ action: "note", date, note: e.target.value }).catch(err => alert(err.message)) });
+    // Muscles the day trains: the videos' tags, most trained first
+    const count = new Map();
+    for (const item of entry.items) for (const t of videos.get(item.video)?.tags || []) count.set(t, (count.get(t) || 0) + 1);
+    const muscles = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    document.getElementById("day").replaceChildren(
+      el("h3", { textContent: longDate(selected) }),
+      muscles.length ? el("div", { className: "tags", title: "Muscles trained this day (number of exercises)" },
+        ...muscles.map(([t, n]) => el("span", {}, t, n > 1 ? el("b", { textContent: `×${n}` }) : ""))) : "",
+      el("div", { className: "items" }, ...(entry.items.length ? entry.items.map(itemCard)
+        : [el("small", { textContent: "Nothing planned." })])),
+      note,
+      add);
+  }
+
+  function render() {
+    document.getElementById("title").textContent = `Training · ${data.name}`;
+    renderSummary(); renderMonth(); renderDay();
+  }
+
+  const moveMonth = step => { shown.setMonth(shown.getMonth() + step); renderMonth(); };
+  document.getElementById("prev").onclick = () => moveMonth(-1);
+  document.getElementById("next").onclick = () => moveMonth(1);
+  document.getElementById("today").onclick = () => { shown = new Date(); shown.setDate(1); selected = todayIso; render(); };
+
+  Promise.all([
+    fetch("/training", { cache: "no-store" }).then(r => r.json()),
+    fetch("/videos", { cache: "no-store" }).then(r => r.json()).catch(() => []),
+  ]).then(([calendar, list]) => {
+    data = calendar;
+    videos = new Map(list.map(v => [v.id, v]));
+    render();
+  }).catch(() => document.getElementById("grid").replaceChildren(el("small", { textContent: "Calendar not available." })));
+</script>
+</body>
+</html>

@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Videos</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #667085; --line: #e3e6ea; --accent: #2f6fde; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14171c; --card: #1d2128; --text: #e7e9ee; --muted: #9aa3b2; --line: #2b313a; --accent: #7aa7ff; } }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  p { color: var(--muted); margin: 0 0 24px; }
+  a { color: var(--accent); }
+  h2 { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 28px 0 10px; }
+  form, .video { padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  form { display: grid; gap: 8px; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit; color: var(--text);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  textarea { min-height: 60px; resize: vertical; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row input { flex: 1 1 200px; width: auto; }
+  button { padding: 7px 14px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 6px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+  small, .hint { font-size: .85rem; color: var(--muted); }
+  .error { color: #e5484d; font-size: .85rem; }
+  details { margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  summary { padding: 12px 16px; cursor: pointer; font-weight: 600; color: var(--accent); }
+  summary small { font-weight: normal; margin-left: 6px; }
+  .videos { display: grid; gap: 12px; padding: 0 12px 12px; }
+  .video { background: var(--bg); }
+  .video b { display: block; }
+  .video .text { white-space: pre-wrap; margin: 4px 0; }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+  .uses { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .video .used { font-size: .8rem; color: var(--muted); }
+  .tags span { padding: 0 8px; font-size: .78rem; color: var(--accent); border: 1px solid var(--line); border-radius: 10px; }
+  .player { margin: 8px 0; aspect-ratio: 16 / 9; background: #000; border-radius: 6px; overflow: hidden; }
+  .player iframe, .player video { width: 100%; height: 100%; border: 0; display: block; }
+  .video .row { justify-content: space-between; }
+  .video .row button { padding: 3px 10px; font-size: .85rem; }
+  .video .row button:disabled { opacity: .4; cursor: default; border-color: var(--line); }
+  label { display: flex; gap: 6px; align-items: center; font-size: .85rem; color: var(--muted); cursor: pointer; }
+  label input { width: auto; margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Videos</h1>
+  <p>YouTube links and video files, grouped. <a id="home" href="/">Home</a></p>
+
+  <form id="add">
+    <input name="url" placeholder="Link (YouTube or a video file)" required>
+    <div class="row">
+      <input name="title" placeholder="Title (optional)">
+      <input name="group" placeholder="Group" list="groups">
+    </div>
+    <textarea name="description" placeholder="Short description"></textarea>
+    <input name="tags" placeholder="Muscles it trains, comma separated: core, glutes">
+    <div class="uses" id="add-uses"></div>
+    <div class="row">
+      <button class="main">Add</button>
+      <label><input type="checkbox" name="last"> Add as last in group</label>
+      <span class="hint">Nextcloud share link: add <code>/download</code> at the end so it plays here.</span>
+    </div>
+    <span class="error"></span>
+  </form>
+  <datalist id="groups"></datalist>
+
+  <h2>Groups</h2>
+  <div id="list"><small>loading…</small></div>
+</main>
+<script>
+  // The home page is the site "home" next to this one: training.<domain> -> home.<domain>
+  document.getElementById("home").href = "//" + location.host.replace(/^training\./, "home.") + "/";
+
+  // List from /videos (videos.py). Groups start collapsed; players are made when a group opens.
+  const OTHER = "Other";
+  let videos = [];
+  const open = new Set();           // groups opened since the page loaded
+
+  const el = (tag, props = {}, ...children) => {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...children);
+    return e;
+  };
+
+  // YouTube id and start second, or null
+  function youtube(url) {
+    let u;
+    try { u = new URL(url); } catch { return null; }
+    const host = u.hostname.replace(/^(www|m|music)\./, "");
+    let id = null;
+    if (host === "youtu.be") id = u.pathname.slice(1);
+    else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      id = u.searchParams.get("v") || (u.pathname.match(/^\/(?:shorts|live|embed)\/([^/]+)/) || [])[1];
+    }
+    if (!id || !/^[\w-]{6,}$/.test(id)) return null;
+    const t = u.searchParams.get("t") || u.searchParams.get("start") || "";
+    const m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+    const start = m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+    return { id, start };
+  }
+
+  function isFile(url) {
+    try {
+      const path = new URL(url).pathname.toLowerCase();
+      return /\.(mp4|webm|mov|m4v|ogv)$/.test(path) || /\/s\/[^/]+\/download$/.test(path);
+    } catch { return false; }
+  }
+
+  function player(url) {
+    const yt = youtube(url);
+    if (yt) {
+      return el("div", { className: "player" }, el("iframe", {
+        src: `https://www.youtube-nocookie.com/embed/${yt.id}` + (yt.start ? `?start=${yt.start}` : ""),
+        loading: "lazy", allowFullscreen: true, referrerPolicy: "strict-origin-when-cross-origin",
+        allow: "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" }));
+    }
+    if (isFile(url)) {
+      return el("div", { className: "player" }, el("video", { src: url, controls: true, preload: "metadata" }));
+    }
+    return el("p", {}, el("a", { href: url, target: "_blank", rel: "noopener" }, "Open the link ↗"));
+  }
+
+  async function send(body) {
+    const r = await fetch("/videos", { method: "POST", cache: "no-store",
+      headers: { "X-Requested-With": "fetch", "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const answer = await r.json().catch(() => ({ error: `server answered ${r.status}` }));
+    if (!r.ok) throw new Error(answer.error || `server answered ${r.status}`);
+    videos = answer;
+    render();
+  }
+
+  const groupOf = v => v.group || OTHER;
+
+  // What the training calendar asks for with this exercise
+  const USES = { legs_band: "legs band", legs_kg: "legs kg", arms_band: "arms band", arms_kg: "arms kg" };
+  const usesBoxes = (checked = []) => el("div", { className: "uses" }, el("small", { textContent: "Uses:" }),
+    ...Object.entries(USES).map(([value, label]) =>
+      el("label", {}, el("input", { type: "checkbox", name: "uses", value, checked: checked.includes(value) }), label)));
+  document.getElementById("add-uses").replaceWith(usesBoxes());
+
+  function card(v, first, last) {
+    const box = el("div", { className: "video" });
+    const view = () => {
+      const move = (direction, label, disabled) => el("button", { type: "button", textContent: label, disabled,
+        title: `Move ${direction}`, onclick: async () => {
+          try { await send({ action: "move", id: v.id, direction }); } catch (e) { alert(e.message); }
+        } });
+      const edit = el("button", { type: "button", textContent: "Edit", onclick: () => editor() });
+      const del = el("button", { type: "button", textContent: "Delete", onclick: async () => {
+        if (!confirm(`Delete "${v.title || v.url}"?`)) return;
+        try { await send({ action: "delete", id: v.id }); } catch (e) { alert(e.message); }
+      } });
+      box.replaceChildren(
+        el("b", { textContent: v.title || v.url }),
+        (v.tags || []).length ? el("div", { className: "tags" }, ...v.tags.map(t => el("span", { textContent: t }))) : "",
+        (v.uses || []).length ? el("div", { className: "used", textContent: "Uses: " + v.uses.map(u => USES[u]).join(", ") }) : "",
+        player(v.url),
+        v.description ? el("div", { className: "text", textContent: v.description }) : "",
+        el("div", { className: "row" }, el("small", { textContent: v.added }), el("span", {}, move("up", "↑", first), " ", move("down", "↓", last), " ", edit, " ", del)));
+    };
+    const editor = () => {
+      const form = el("form");
+      const input = (name, placeholder, extra = {}) => el("input", { name, placeholder, value: v[name] || "", ...extra });
+      const error = el("span", { className: "error" });
+      form.append(input("url", "Link", { required: true }),
+        el("div", { className: "row" }, input("title", "Title (optional)"), input("group", "Group", { })),
+        el("textarea", { name: "description", placeholder: "Short description", value: v.description || "" }),
+        el("input", { name: "tags", placeholder: "Muscles it trains, comma separated: core, glutes", value: (v.tags || []).join(", ") }),
+        usesBoxes(v.uses || []),
+        el("div", { className: "row" }, el("button", { className: "main", textContent: "Save" }),
+          el("button", { type: "button", textContent: "Cancel", onclick: view })),
+        error);
+      form.group.setAttribute("list", "groups");
+      form.onsubmit = async e => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(form));
+        data.uses = new FormData(form).getAll("uses");
+        open.add(data.group.trim() || OTHER);
+        try { await send({ action: "edit", id: v.id, ...data }); } catch (err) { error.textContent = err.message; }
+      };
+      box.replaceChildren(form);
+    };
+    view();
+    return box;
+  }
+
+  function render() {
+    const groups = new Map();
+    for (const v of videos) {
+      if (!groups.has(groupOf(v))) groups.set(groupOf(v), []);
+      groups.get(groupOf(v)).push(v);
+    }
+    const names = [...groups.keys()].sort((a, b) => (a === OTHER) - (b === OTHER) || a.localeCompare(b));
+    document.getElementById("groups").replaceChildren(
+      ...names.filter(n => n !== OTHER).map(n => el("option", { value: n })));
+    const list = document.getElementById("list");
+    if (!names.length) { list.replaceChildren(el("small", { textContent: "No videos yet." })); return; }
+    list.replaceChildren(...names.map(name => {
+      const items = groups.get(name);
+      const body = el("div", { className: "videos" });
+      const fill = () => {
+        if (!body.childElementCount) body.append(...items.map((v, i) => card(v, i === 0, i === items.length - 1)));
+      };
+      const details = el("details", {}, el("summary", {}, name, el("small", { textContent: items.length })), body);
+      details.ontoggle = () => {
+        if (details.open) { open.add(name); fill(); }
+        else { open.delete(name); body.replaceChildren(); }   // stops players in a closed group
+      };
+      if (open.has(name)) { details.open = true; fill(); }
+      return details;
+    }));
+  }
+
+  const add = document.getElementById("add");
+  add.onsubmit = async e => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(add));
+    data.uses = new FormData(add).getAll("uses");
+    open.add(data.group.trim() || OTHER);
+    add.querySelector(".error").textContent = "";
+    try {
+      await send({ action: "add", ...data, last: add.last.checked });
+      const keep = add.last.checked;
+      add.reset();
+      add.last.checked = keep;
+      try { localStorage.setItem("videos.last", keep ? "1" : ""); } catch {}
+    } catch (err) { add.querySelector(".error").textContent = err.message; }
+  };
+
+  try { add.last.checked = localStorage.getItem("videos.last") === "1"; } catch {}
+
+  fetch("/videos", { cache: "no-store" }).then(r => r.json()).then(list => { videos = list; render(); })
+    .catch(() => document.getElementById("list").replaceChildren(el("small", { textContent: "List not available." })));
+</script>
+</body>
+</html>
