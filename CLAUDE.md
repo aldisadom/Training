@@ -13,13 +13,14 @@ users, runs on the home server behind its gateway. `README.md` has the API, the 
 - Planning through Claude uses the API: keep its actions, fields and answers, or say what breaks. Older data must still load.
 - Data is in `data/`, never in git. A change is one lock, a temp file and a rename, so a reader never sees half a file and
   two devices don't lose each other's change.
-- The gateway, the login and the first checkout are in the HomeServer repo. A new path needs nothing there.
+- The gateway, the login and the first checkout are in the HomeServer repo. A new path needs nothing there; `/mcp` has its own rule.
 - Keep LF line endings (`.gitattributes`).
 - Work on a branch, `BIL-<n>-<slug>` (Jira project BIL) or just `<slug>`. `master` takes pull requests only. No git worktrees.
 - Update `README.md` in the same change when the change makes it wrong. The API's fields and actions are described at the top of
   `training.py` and `videos.py`.
 
 ## Where things go
+- `mcp.py`: the Claude app's connector; each tool is one request to `training.py` or `videos.py`, so rules belong there, not here.
 - `server.py`: the paths. `common.py`: the request and how to answer. `videos.py`, `training.py`: one API each, with `handle(request)`.
 - `www/`: the pages. `tests/test_api.py`: the API as the gateway calls it, run inside the container.
 

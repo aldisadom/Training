@@ -1,13 +1,13 @@
-# Serves the two pages and their JSON APIs on port 8060. Trusts the OIDC_CLAIM_ headers, so only the gateway may reach it.
+# Serves the two pages, their JSON APIs and the Claude app's connector on port 8060. Trusts the OIDC_CLAIM_ headers, so only the gateway may reach it.
 import json, os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import training, videos
+import mcp, training, videos
 from common import Reply, Request
 
 WWW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "www")
 PAGES = ("/training.html", "/videos.html")
-APIS = {"/training": training.handle, "/videos": videos.handle}
+APIS = {"/training": training.handle, "/videos": videos.handle, "/mcp": mcp.handle}
 
 class Handler(BaseHTTPRequestHandler):
     def answer(self, status, body=b"", **headers):
@@ -25,8 +25,12 @@ class Handler(BaseHTTPRequestHandler):
                 APIS[request.path](request)
             except Reply as r:
                 status, body = r.args
-                self.answer(int(status.split()[0]), (json.dumps(body, ensure_ascii=False) + "\n").encode(),
-                            Content_Type="application/json", Cache_Control="no-store")
+                code = int(status.split()[0])
+                if body is None:
+                    self.answer(code)
+                else:
+                    self.answer(code, (json.dumps(body, ensure_ascii=False) + "\n").encode(),
+                                Content_Type="application/json", Cache_Control="no-store")
         elif request.path in PAGES and request.method == "GET":
             with open(WWW + request.path, "rb") as f:
                 self.answer(200, f.read(), Content_Type="text/html; charset=utf-8", Cache_Control="no-cache")
