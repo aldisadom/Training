@@ -12,7 +12,7 @@ Python's own `http.server`, no packages: `server.py` (paths), `videos.py` and `t
 ## Who is signed in
 
 The app has no login of its own. The gateway in front of it (the HomeServer repo) signs people in and passes on the login's claims
-as the headers `OIDC_CLAIM_sub`, `OIDC_CLAIM_preferred_username` and `OIDC_CLAIM_azp`, after removing any that the
+as the headers `OIDC_CLAIM_sub` and `OIDC_CLAIM_preferred_username`, after removing any that the
 browser sent. The app believes these headers, so its port must stay on `127.0.0.1`.
 
 ## Data
@@ -22,16 +22,15 @@ the container runs as.
 
 ## API
 
-All fields and actions are described at the top of `training.py` and `videos.py`. Scripts send a token (HomeServer's
-`scripts/token.sh`, valid for 5 minutes) and name the person in every calendar request
+All fields and actions are described at the top of `training.py` and `videos.py`. Claude and scripts send the token of the person
+signed in on that computer (HomeServer's `scripts/token.sh`, valid for 5 minutes), so the calendar is always that person's own
 (`<training-host>`: the app's name on the gateway):
 
 ```
 auth="Authorization: Bearer $(scripts/token.sh)"
-curl -s -H "$auth" https://<training-host>/training/people                            # who has a calendar
-training="https://<training-host>/training?person=<id>"
+training="https://<training-host>/training"
 curl -s -H "$auth" "$training"                                                        # everything
-curl -s -H "$auth" "$training&from=2026-12-01&to=2026-12-31"                          # some days
+curl -s -H "$auth" "$training?from=2026-12-01&to=2026-12-31"                          # some days
 curl -s -H "$auth" https://<training-host>/videos                                     # videos, for their ids
 curl -s -H "$auth" -X POST "$training" -H "X-Requested-With: fetch" -H "Content-Type: application/json" \
   -d '{"action": "plan", "days": {"2026-12-12": [{"video": "<id>", "sets": 3, "seconds": 30, "legs_band": "medium", "arms_kg": 4}]}}'
@@ -39,7 +38,7 @@ curl -s -H "$auth" -X POST "$training" -H "X-Requested-With: fetch" -H "Content-
   -d '{"action": "summary", "text": "..."}'
 ```
 
-Summarise and plan, for one person: read their calendar and the videos, write the summary (what was done, what was
+Summarise and plan, for the person signed in: read the calendar and the videos, write the summary (what was done, what was
 skipped, how the weights and bands changed, what the notes say, which muscles (the videos' tags) got
 trained), then `plan` the next days (with `"replace": true` to redo days
 already planned; exercises already done stay).
