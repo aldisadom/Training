@@ -8,8 +8,8 @@ users, runs on the home server behind its gateway. `README.md` has the API, the 
   `<training-host>` and `<server-name>`. A push publishes every commit and its message, not only the last state.
 - Python's standard library only, no packages. The pages are plain HTML, CSS and JavaScript in one file each, no build step.
 - The app has no login of its own: it believes the `OIDC_CLAIM_` headers. Its port stays on `127.0.0.1`.
-- Each person reads and changes only their own calendar, by `OIDC_CLAIM_sub`. Only the client `claude` (`OIDC_CLAIM_azp`)
-  names a person. The video list is shared.
+- Each person reads and changes only their own calendar, by `OIDC_CLAIM_sub`. Claude and scripts send the person's own token:
+  no request names a person. The video list is shared.
 - Planning through Claude uses the API: keep its actions, fields and answers, or say what breaks. Older data must still load.
 - Data is in `data/`, never in git. A change is one lock, a temp file and a rename, so a reader never sees half a file and
   two devices don't lose each other's change.

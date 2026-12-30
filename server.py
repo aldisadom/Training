@@ -7,7 +7,7 @@ from common import Reply, Request
 
 WWW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "www")
 PAGES = ("/training.html", "/videos.html")
-APIS = {"/training": training.handle, "/training/people": training.handle, "/videos": videos.handle}
+APIS = {"/training": training.handle, "/videos": videos.handle}
 
 class Handler(BaseHTTPRequestHandler):
     def answer(self, status, body=b"", **headers):

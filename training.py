@@ -5,9 +5,8 @@
 # ("very light", "light", "medium", "heavy", "very heavy"), each optional, and only those the video's "uses"
 # lists (the others are emptied; a video without "uses" takes all four).
 #
-# Whose calendar: the person signed in, as the gateway's login check says (README). Scripts (the login provider's
-# client "claude") name the person in every request instead, GET and POST: ?person=<id>.
-# GET /training/people          scripts only: [{"id", "name"}], everyone who has a calendar (the first change makes it)
+# Whose calendar: the person signed in, as the gateway's login check says (README), also when Claude or a script asks.
+# The first change makes it. A request that names a person (?person=<id>) gets 403.
 #
 # GET /training                 {"name", "summary": {"text", "updated"}, "days": {"YYYY-MM-DD": {"note", "items"}}}
 #   note: the day's note (how the training went, pain, energy)
@@ -42,21 +41,13 @@ SIDES = ("legs_kg", "legs_band", "arms_kg", "arms_band")
 def fail(message, status="400 Bad Request"):
     reply(status, {"error": message})
 
-def people():
-    found = []
-    for file in sorted(os.listdir(FOLDER)) if os.path.isdir(FOLDER) else []:
-        if file.endswith(".json"):
-            with open(os.path.join(FOLDER, file), encoding="utf-8") as f:
-                found.append({"id": file.removesuffix(".json"), "name": json.load(f).get("name", "")})
-    return found
-
-def calendar(person):
+def calendar(user):
     # Only a user ID in its usual form becomes a file name
     try:
-        assert str(uuid.UUID(person)) == person
+        assert str(uuid.UUID(user)) == user
     except (ValueError, AssertionError):
-        fail("person must be an id from /training/people")
-    return os.path.join(FOLDER, person + ".json")
+        fail("not a user id of the login")
+    return os.path.join(FOLDER, user + ".json")
 
 def load(path, name):
     try:
@@ -170,25 +161,12 @@ def find(data, item_id):
     fail("no exercise with this id", "404 Not Found")
 
 def handle(request):
+    if "person" in request.query:
+        fail("only your own calendar", "403 Forbidden")
+    if not request.claim("sub"):
+        fail("not signed in", "403 Forbidden")
+    name, path = request.claim("preferred_username"), calendar(request.claim("sub"))
     query = request.query
-    # azp: the client the login was made for. A user name wouldn't do, a person could be called "claude"
-    script = request.claim("azp") == "claude"
-    listing = request.path == "/training/people"
-    if script:
-        if listing:
-            reply("200 OK", people())
-        if "person" not in query:
-            fail("person missing: ?person=<id>, ids at /training/people")
-        name, path = "", calendar(query["person"][0])
-        # A wrong id must not start an empty calendar
-        if not os.path.exists(path):
-            fail("no calendar for this person", "404 Not Found")
-    else:
-        if listing or "person" in query:
-            fail("only your own calendar", "403 Forbidden")
-        if not request.claim("sub"):
-            fail("not signed in", "403 Forbidden")
-        name, path = request.claim("preferred_username"), calendar(request.claim("sub"))
 
     if request.method != "POST":
         data = load(path, name)
