@@ -60,3 +60,5 @@ It builds and starts the newest commit on `master` and adds it to `deployed.log`
 ```
 curl -s -H "OIDC_CLAIM_sub: 00000000-0000-4000-8000-000000000001" http://localhost:8060/training
 ```
+
+`make test` builds the image and tests the API in a container of its own; CI runs the same on every pull request.
