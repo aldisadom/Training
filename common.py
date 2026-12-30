@@ -1,4 +1,4 @@
-# What the server hands to videos.py and training.py, and how they answer.
+# What the server hands to videos.py, training.py and mcp.py, and how they answer.
 import json, urllib.parse
 
 class Reply(Exception):
@@ -24,6 +24,9 @@ class Request:
         # without CORS approval
         if self.headers.get("X-Requested-With") != "fetch":
             reply("403 Forbidden", {"error": "X-Requested-With: fetch missing"})
+        return self.body(limit)
+
+    def body(self, limit):
         try:
             length = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(min(length, limit)) or "{}")

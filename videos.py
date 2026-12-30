@@ -4,7 +4,7 @@
 # GET: the list as JSON, in display order (a group shows its videos in list order).
 # POST {"action": "add"|"edit"|"delete"|"move", "id", "url", "title", "group", "description", "tags", "uses",
 # "last", "direction"}: change it, then the list. tags is a list or comma-separated text, uses a list; edit
-# keeps them when left out. add puts the video first in its group, or last with "last": true; move swaps it
+# keeps every field that is left out. add puts the video first in its group, or last with "last": true; move swaps it
 # with the previous ("direction": "up") or next ("down") video of the same group.
 import datetime, fcntl, json, os, secrets, tempfile, urllib.parse
 
@@ -88,7 +88,7 @@ def handle(request):
             if index is None:
                 reply("404 Not Found", {"error": "no video with this id"})
             if action == "edit":
-                videos[index].update(fields(body))
+                videos[index].update(fields({**videos[index], **body}))
                 if "tags" in body:
                     videos[index]["tags"] = tags(body)
                 if "uses" in body:

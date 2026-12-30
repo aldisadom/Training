@@ -1,13 +1,14 @@
 # Training
 
-Two pages and their JSON APIs, in one container on `127.0.0.1:8060`:
+Two pages, their JSON APIs and a connector for the Claude app, in one container on `127.0.0.1:8060`:
 
 - **Training calendar**, `/training.html` (also `/`): a month of exercises with a done checkbox,
   a note per day and a summary at the top. Each person sees and changes only their own; the first change makes it.
 - **Videos**, `/videos.html`: the exercise videos, one list for everyone. Every exercise in a calendar
   is one of them, with sets, seconds per set and the weight (kg) and band for legs and arms that the video's "uses" lists.
 
-Python's own `http.server`, no packages: `server.py` (paths), `videos.py` and `training.py` (one API each), `common.py`.
+Python's own `http.server`, no packages: `server.py` (paths), `videos.py` and `training.py` (one API each), `mcp.py` (the connector),
+`common.py`.
 
 ## Who is signed in
 
@@ -42,6 +43,19 @@ Summarise and plan, for the person signed in: read the calendar and the videos, 
 skipped, how the weights and bands changed, what the notes say, which muscles (the videos' tags) got
 trained), then `plan` the next days (with `"replace": true` to redo days
 already planned; exercises already done stay).
+
+## The Claude app
+
+`/mcp` is a connector (an MCP server) for the Claude app on a phone or the web, also away from home. Claude can read and change the
+calendar of the person signed in and the shared video list, with the same rules as the API. The tools are the table `TOOLS` in `mcp.py`; every read comes with a
+short brief on how to write a new video or plan training (`VIDEO_BRIEF`, `CALENDAR_BRIEF`): change them there.
+
+The gateway asks for a sign-in made for this connector; how to add it in Claude is in HomeServer's README. Try it on a PC:
+
+```
+curl -s -H "OIDC_CLAIM_sub: 00000000-0000-4000-8000-000000000001" -H "Content-Type: application/json" http://localhost:8060/mcp \
+  -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "read_videos"}}'
+```
 
 ## Deploying
 
