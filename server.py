@@ -18,9 +18,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def page(self, path):
+        with open(WWW + path, "rb") as f:
+            self.answer(200, f.read(), Content_Type="text/html; charset=utf-8", Cache_Control="no-cache")
+
     def do_GET(self):
         request = Request(self)
-        if request.path in APIS:
+        if request.path == "/mcp" and request.method == "GET" and "text/html" in self.headers.get("Accept", ""):
+            self.page("/connect.html")      # a person's browser: how to connect Claude, without a login
+        elif request.path in APIS:
             try:
                 APIS[request.path](request)
             except Reply as r:
@@ -32,8 +38,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.answer(code, (json.dumps(body, ensure_ascii=False) + "\n").encode(),
                                 Content_Type="application/json", Cache_Control="no-store")
         elif request.path in PAGES and request.method == "GET":
-            with open(WWW + request.path, "rb") as f:
-                self.answer(200, f.read(), Content_Type="text/html; charset=utf-8", Cache_Control="no-cache")
+            self.page(request.path)
         elif request.path == "/" and request.method == "GET":
             self.answer(302, Location="/training.html")
         else:

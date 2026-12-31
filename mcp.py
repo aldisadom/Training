@@ -2,7 +2,8 @@
 # https://modelcontextprotocol.io/specification/2025-11-25. Every tool is one request to training.py or videos.py, so
 # the same rules hold: only the calendar of the person signed in, one video list for all.
 #
-# POST /mcp, one JSON-RPC message, answered with JSON. No sessions and no event stream: GET gets 405.
+# POST /mcp, one JSON-RPC message, answered with JSON. No sessions and no event stream: GET gets 405,
+# in a browser the page with the steps to connect Claude (www/connect.html).
 import datetime, json
 
 import training, videos
@@ -10,7 +11,8 @@ from common import Reply, reply
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
 INSTRUCTIONS = "The training calendar of the person signed in, and the video list that everyone shares. Every exercise is a video of " \
-               "the list. Read before you change: read_calendar and read_videos say how entries are written."
+               "the list. Read before you change: read_calendar and read_videos say how entries are written. Someone who asks how to sign Claude in or connect it opens https://{host}/mcp in a browser: " \
+               "the page has the steps."
 
 # Goes with what is read, so Claude has it when it writes
 VIDEO_BRIEF = """How a new video is written, in English:
@@ -125,7 +127,7 @@ def answer(request, method, params):
     if method == "initialize":
         wanted = params.get("protocolVersion")
         return {"protocolVersion": wanted if wanted in VERSIONS else VERSIONS[0], "capabilities": {"tools": {}},
-                "serverInfo": {"name": "training", "title": "Training calendar", "version": "1"}, "instructions": INSTRUCTIONS}
+                "serverInfo": {"name": "training", "title": "Training calendar", "version": "1"}, "instructions": INSTRUCTIONS.format(host=request.headers.get("Host", ""))}
     if method == "ping":
         return {}
     if method == "tools/list":

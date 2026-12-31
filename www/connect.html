@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect Claude</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #667085; --line: #e3e6ea; --accent: #2f6fde; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14171c; --card: #1d2128; --text: #e7e9ee; --muted: #9aa3b2; --line: #2b313a; --accent: #7aa7ff; } }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 16px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  p { color: var(--muted); margin: 0 0 24px; }
+  a { color: var(--accent); }
+  ol { margin: 0 0 24px; padding: 16px 16px 16px 36px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  li + li { margin-top: 14px; }
+  .copy { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+  code { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 7px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  button { padding: 7px 14px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Connect Claude</h1>
+  <p>Claude can then read and change your own training calendar and the shared video list, also on your phone. You do this once.</p>
+  <ol>
+    <li>Open <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Claude's connectors</a> in a browser and add a custom connector.</li>
+    <li>Address:<div class="copy"><code id="address"></code><button data-copy="address">Copy</button></div></li>
+    <li>Choose your own OAuth client (it may be under "Other options") and enter this client ID. Leave the secret empty.
+      <div class="copy"><code id="client">claude-app</code><button data-copy="client">Copy</button></div></li>
+    <li>Connect, sign in with the account you use for the training calendar, and choose Yes.</li>
+    <li>In a new chat, on the phone too, ask: "Show my training for this week".</li>
+  </ol>
+  <p>To end it, remove the connector in Claude.</p>
+</main>
+<script>
+  document.getElementById("address").textContent = location.origin + "/mcp";
+  for (const button of document.querySelectorAll("[data-copy]"))
+    button.onclick = async () => {
+      await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).textContent);
+      button.textContent = "Copied";
+    };
+</script>
+</body>
+</html>

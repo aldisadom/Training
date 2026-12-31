@@ -32,6 +32,12 @@ class Pages(unittest.TestCase):
             self.assertEqual(get(path)[0], 200)
         self.assertEqual(call("GET", "/")[0].getheader("Location"), "/training.html")
 
+    def test_connect_page(self):
+        # Without a login, so it holds nobody's data
+        status, page = get("/mcp", {"Accept": "text/html,*/*"})
+        self.assertEqual((status, b"claude-app" in page), (200, True))
+        self.assertEqual(call("POST", "/mcp", {"Accept": "text/html", "Content-Type": "application/json"}, {"id": 1, "method": "ping"})[0].status, 403)
+
     def test_nothing_else_is_served(self):
         for path in ("/server.py", "/../server.py", "/data/videos.json", "/www/"):
             self.assertEqual(get(path)[0], 404, path)
@@ -116,6 +122,7 @@ class Mcp(unittest.TestCase):
         start = self.rpc(ANNA, "initialize", protocolVersion="2025-06-18")["result"]
         self.assertEqual((start["protocolVersion"], start["capabilities"]), ("2025-06-18", {"tools": {}}))
         self.assertEqual(self.rpc(ANNA, "initialize", protocolVersion="2099-01-01")["result"]["protocolVersion"], "2025-11-25")
+        self.assertIn("https://127.0.0.1:8060/mcp", start["instructions"])
         self.assertEqual(self.rpc(ANNA, "ping")["result"], {})
         self.assertEqual(self.rpc(ANNA, "nothing")["error"]["code"], -32601)
         self.assertEqual(self.rpc(ANNA, "tools/call", name="nothing")["error"]["code"], -32601)

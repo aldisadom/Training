@@ -14,7 +14,7 @@ Python's own `http.server`, no packages: `server.py` (paths), `videos.py` and `t
 
 The app has no login of its own. The gateway in front of it (the HomeServer repo) signs people in and passes on the login's claims
 as the headers `OIDC_CLAIM_sub` and `OIDC_CLAIM_preferred_username`, after removing any that the
-browser sent. The app believes these headers, so its port must stay on `127.0.0.1`.
+browser sent. The page at `/mcp` opens without a login, so there the headers can be forged: it must never use them. The app believes these headers, so its port must stay on `127.0.0.1`.
 
 ## Data
 
@@ -50,7 +50,8 @@ already planned; exercises already done stay).
 calendar of the person signed in and the shared video list, with the same rules as the API. The tools are the table `TOOLS` in `mcp.py`; every read comes with a
 short brief on how to write a new video or plan training (`VIDEO_BRIEF`, `CALENDAR_BRIEF`): change them there.
 
-The gateway asks for a sign-in made for this connector; how to add it in Claude is in HomeServer's README. Try it on a PC:
+Opened in a browser, `/mcp` shows the steps to connect Claude (`www/connect.html`), without a login. For the rest the gateway asks for a sign-in
+made for this connector. Try it on a PC:
 
 ```
 curl -s -H "OIDC_CLAIM_sub: 00000000-0000-4000-8000-000000000001" -H "Content-Type: application/json" http://localhost:8060/mcp \
